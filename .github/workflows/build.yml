@@ -63,6 +63,9 @@ jobs:
         run: |
           export RUSTY_V8_MIRROR="$RUNNER_TEMP/v8"
           set -o pipefail
+          BUILTINS=$(find "$ANDROID_NDK_HOME" -name libclang_rt.builtins-aarch64-android.a | head -1)
+          test -n "$BUILTINS"
+          export RUSTFLAGS="-C link-arg=$BUILTINS"
           cargo ndk -t arm64-v8a --platform 29 build --release -p obscura-cli --bin obscura --features render 2>&1 | tee "$RUNNER_TEMP/build.log"
           mkdir -p ../app/src/main/jniLibs/arm64-v8a
           cp target/aarch64-linux-android/release/obscura ../app/src/main/jniLibs/arm64-v8a/libobscura.so
