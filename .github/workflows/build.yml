@@ -38,6 +38,24 @@ jobs:
               curl -fL --retry 3 -o "$D/$f" "$1/$f"
             done
           done
+      - name: Patch deno_core for Android
+        working-directory: engine
+        run: |
+          cargo fetch
+          cp -r "$(ls -d ~/.cargo/registry/src/*/deno_core-0.412.0 | head -1)" vendor/deno_core
+          python3 - <<'PY'
+          import re
+          p = 'vendor/deno_core/uv_compat/tty.rs'
+          s = open(p).read()
+          fix = '{ unsafe extern "C" { fn __errno() -> *mut c_int; } return unsafe { __errno() }; }'
+          s, n = re.subn(r'compile_error!\(\s*"errno_location.*?"\s*\);?', lambda m: fix, s, flags=re.S)
+          assert n == 1, 'errno patch did not apply'
+          open(p, 'w').write(s)
+          c = open('Cargo.toml').read()
+          c = c.replace('exclude = [', 'exclude = ["vendor/deno_core", ')
+          c += '\n[patch.crates-io]\ndeno_core = { path = "vendor/deno_core" }\n'
+          open('Cargo.toml', 'w').write(c)
+          PY
       - name: Build engine
         working-directory: engine
         env:
